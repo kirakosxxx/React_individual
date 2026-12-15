@@ -1,199 +1,69 @@
 import { useRef, useState } from 'react';
-import { LIMITS, hasErrors, validatePoll } from '../logic/validation';
-import { newId } from '../api/errors';
+import { validatePoll } from '../logic';
+
+// ISO date from the data -> value for <input type="datetime-local"> (local time)
+function toInput(iso) {
+  const d = new Date(iso);
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  return d.toISOString().slice(0, 16);
+}
 
 /**
- * Form for creating AND editing a poll.
- * initialValues = { question, description, closesAt, options: [{ id, text }] }
- * lockedOptionIds = options that already have votes: they can be renamed but not removed.
+ * The same form is used to CREATE and to EDIT a poll.
+ * Options are written in a textarea, one option per line.
  */
-export default function PollForm({ initialValues, isNew, lockedOptionIds = [], submitLabel, onSubmit, onCancel }) {
-  const [values, setValues] = useState(initialValues);
+export default function PollForm({ poll, onSave, onCancel }) {
+  const nextWeek = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+
+  const [question, setQuestion] = useState(poll ? poll.question : '');
+  const [optionsText, setOptionsText] = useState(poll ? poll.options.map((o) => o.text).join('\n') : '');
+  const [closesAt, setClosesAt] = useState(toInput(poll ? poll.closesAt : nextWeek));
   const [errors, setErrors] = useState({});
-  const [saving, setSaving] = useState(false);
-  const [serverError, setServerError] = useState('');
 
-  // useRef: a map of field name -> input element, to focus the first field with an error.
-  const fieldRefs = useRef({});
-  const setRef = (name) => (element) => {
-    fieldRefs.current[name] = element;
-  };
+  // useRef: to put the cursor in the question field when it has an error
+  const questionRef = useRef(null);
 
-  const update = (name) => (event) => setValues((v) => ({ ...v, [name]: event.target.value }));
-
-  function updateOption(index, text) {
-    setValues((v) => ({
-      ...v,
-      options: v.options.map((o, i) => (i === index ? { ...o, text } : o)),
-    }));
-  }
-
-  function addOption() {
-    setValues((v) => ({ ...v, options: [...v.options, { id: newId('o'), text: '' }] }));
-  }
-
-  function removeOption(index) {
-    setValues((v) => ({ ...v, options: v.options.filter((_, i) => i !== index) }));
-  }
-
-  function focusFirstError(found) {
-    const order = ['question', 'description', 'closesAt'];
-    const firstField = order.find((name) => found[name]);
-    if (firstField) return fieldRefs.current[firstField]?.focus();
-    if (found.optionItems) {
-      const index = Math.min(...Object.keys(found.optionItems).map(Number));
-      return fieldRefs.current[`option-${index}`]?.focus();
-    }
-    if (found.options) fieldRefs.current.addOption?.focus();
-  }
-
-  async function handleSubmit(event) {
+  function handleSubmit(event) {
     event.preventDefault();
-    setServerError('');
-    const found = validatePoll(values, { isNew });
+    const lines = optionsText
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line !== '');
+
+    const found = validatePoll({ question, options: lines, closesAt });
     setErrors(found);
-    if (hasErrors(found)) {
-      focusFirstError(found);
+    if (Object.keys(found).length > 0) {
+      if (found.question) questionRef.current.focus();
       return;
     }
-    setSaving(true);
-    try {
-      await onSubmit(values);
-    } catch (e) {
-      setServerError(e.message);
-      setSaving(false);
-    }
+
+    // keep the old option ids when editing, so existing votes still match
+    const options = lines.map((text, i) => ({
+      id: poll?.options[i]?.id || `o${Date.now()}${i}`,
+      text,
+    }));
+    onSave({ question: question.trim(), options, closesAt: new Date(closesAt).toISOString() });
   }
 
-  const optionError = (index) => errors.optionItems?.[index];
-
   return (
-    <form className="card form" onSubmit={handleSubmit} noValidate>
-      <div className="field">
-        <label htmlFor="question">Question *</label>
-        <input
-          id="question"
-          ref={setRef('question')}
-          value={values.question}
-          onChange={update('question')}
-          maxLength={LIMITS.questionMax + 20}
-          aria-invalid={Boolean(errors.question)}
-          aria-describedby={errors.question ? 'question-error' : undefined}
-        />
-        {errors.question && (
-          <p id="question-error" className="field-error">
-            {errors.question}
-          </p>
-        )}
-      </div>
+    <form className="card" onSubmit={handleSubmit} noValidate>
+      <label htmlFor="question">Question</label>
+      <input id="question" ref={questionRef} value={question} onChange={(e) => setQuestion(e.target.value)} />
+      {errors.question && <p className="field-error">{errors.question}</p>}
 
-      <div className="field">
-        <label htmlFor="description">Description (optional)</label>
-        <textarea
-          id="description"
-          ref={setRef('description')}
-          rows={3}
-          value={values.description}
-          onChange={update('description')}
-          aria-invalid={Boolean(errors.description)}
-          aria-describedby={errors.description ? 'description-error' : undefined}
-        />
-        {errors.description && (
-          <p id="description-error" className="field-error">
-            {errors.description}
-          </p>
-        )}
-      </div>
+      <label htmlFor="options">Options (one per line)</label>
+      <textarea id="options" rows={4} value={optionsText} onChange={(e) => setOptionsText(e.target.value)} />
+      {errors.options && <p className="field-error">{errors.options}</p>}
 
-      <div className="field">
-        <label htmlFor="closesAt">Closing date and time *</label>
-        <input
-          id="closesAt"
-          type="datetime-local"
-          ref={setRef('closesAt')}
-          value={values.closesAt}
-          onChange={update('closesAt')}
-          aria-invalid={Boolean(errors.closesAt)}
-          aria-describedby={errors.closesAt ? 'closesAt-error' : undefined}
-        />
-        {errors.closesAt && (
-          <p id="closesAt-error" className="field-error">
-            {errors.closesAt}
-          </p>
-        )}
-      </div>
+      <label htmlFor="closesAt">Closes at</label>
+      <input id="closesAt" type="datetime-local" value={closesAt} onChange={(e) => setClosesAt(e.target.value)} />
+      {errors.closesAt && <p className="field-error">{errors.closesAt}</p>}
 
-      <fieldset>
-        <legend>
-          Answer options * ({LIMITS.optionsMin}–{LIMITS.optionsMax})
-        </legend>
-        {values.options.map((option, index) => {
-          const locked = lockedOptionIds.includes(option.id);
-          const inputId = `option-${index}`;
-          return (
-            <div className="option-row" key={option.id}>
-              <label htmlFor={inputId} className="sr-only">
-                Option {index + 1}
-              </label>
-              <span className="option-number" aria-hidden="true">
-                {index + 1}.
-              </span>
-              <div className="option-input">
-                <input
-                  id={inputId}
-                  ref={setRef(inputId)}
-                  value={option.text}
-                  placeholder={`Option ${index + 1}`}
-                  onChange={(e) => updateOption(index, e.target.value)}
-                  aria-invalid={Boolean(optionError(index))}
-                  aria-describedby={optionError(index) ? `${inputId}-error` : undefined}
-                />
-                {optionError(index) && (
-                  <p id={`${inputId}-error`} className="field-error">
-                    {optionError(index)}
-                  </p>
-                )}
-              </div>
-              <button
-                type="button"
-                className="btn btn-small"
-                onClick={() => removeOption(index)}
-                disabled={locked}
-                title={locked ? 'This option already has votes' : undefined}
-                aria-label={locked ? `Option ${index + 1} has votes and cannot be removed` : `Remove option ${index + 1}`}
-              >
-                Remove
-              </button>
-            </div>
-          );
-        })}
-        {errors.options && (
-          <p id="options-error" className="field-error">
-            {errors.options}
-          </p>
-        )}
-        <button
-          type="button"
-          ref={setRef('addOption')}
-          className="btn btn-small"
-          onClick={addOption}
-          disabled={values.options.length >= LIMITS.optionsMax}
-        >
-          + Add option
+      <div className="buttons">
+        <button type="submit" className="primary">
+          Save
         </button>
-      </fieldset>
-
-      {serverError && (
-        <div className="notice notice-error" role="alert">
-          <p>{serverError}</p>
-        </div>
-      )}
-
-      <div className="form-actions">
-        <button type="submit" className="btn btn-primary" disabled={saving}>
-          {saving ? 'Saving…' : submitLabel}
-        </button>
-        <button type="button" className="btn" onClick={onCancel}>
+        <button type="button" onClick={onCancel}>
           Cancel
         </button>
       </div>

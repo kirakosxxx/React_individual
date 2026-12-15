@@ -28,7 +28,7 @@
     {
       "id": "p3",
       "question": "Preferred format for the final exam",
-      "description": "Closed poll: 3 votes for Written and 1 for Oral, so the results show 75% and 25%.",
+      "description": "3 votes for Written and 1 for Oral: the results show 75% and 25%.",
       "options": [
         { "id": "p3-o1", "text": "Written" },
         { "id": "p3-o2", "text": "Oral" }
@@ -49,13 +49,13 @@
     }
   ],
   "votes": [
-    { "id": "v1", "pollId": "p3", "optionId": "p3-o1", "participantId": "100101", "createdAt": "2026-11-20T10:00:00.000Z" },
-    { "id": "v2", "pollId": "p3", "optionId": "p3-o1", "participantId": "100102", "createdAt": "2026-11-21T10:00:00.000Z" },
-    { "id": "v3", "pollId": "p3", "optionId": "p3-o1", "participantId": "100103", "createdAt": "2026-11-22T10:00:00.000Z" },
-    { "id": "v4", "pollId": "p3", "optionId": "p3-o2", "participantId": "100104", "createdAt": "2026-11-23T10:00:00.000Z" },
-    { "id": "v5", "pollId": "p1", "optionId": "p1-o1", "participantId": "100101", "createdAt": "2026-12-02T09:30:00.000Z" },
-    { "id": "v6", "pollId": "p1", "optionId": "p1-o1", "participantId": "100102", "createdAt": "2026-12-02T11:00:00.000Z" },
-    { "id": "v7", "pollId": "p1", "optionId": "p1-o2", "participantId": "100105", "createdAt": "2026-12-03T15:20:00.000Z" },
-    { "id": "v8", "pollId": "p4", "optionId": "p4-o1", "participantId": "100106", "createdAt": "2026-12-11T13:45:00.000Z" }
+    { "id": "v1", "pollId": "p3", "optionId": "p3-o1", "studentId": "100101", "createdAt": "2026-11-20T10:00:00.000Z" },
+    { "id": "v2", "pollId": "p3", "optionId": "p3-o1", "studentId": "100102", "createdAt": "2026-11-21T10:00:00.000Z" },
+    { "id": "v3", "pollId": "p3", "optionId": "p3-o1", "studentId": "100103", "createdAt": "2026-11-22T10:00:00.000Z" },
+    { "id": "v4", "pollId": "p3", "optionId": "p3-o2", "studentId": "100104", "createdAt": "2026-11-23T10:00:00.000Z" },
+    { "id": "v5", "pollId": "p1", "optionId": "p1-o1", "studentId": "100101", "createdAt": "2026-12-02T09:30:00.000Z" },
+    { "id": "v6", "pollId": "p1", "optionId": "p1-o1", "studentId": "100102", "createdAt": "2026-12-02T11:00:00.000Z" },
+    { "id": "v7", "pollId": "p1", "optionId": "p1-o2", "studentId": "100105", "createdAt": "2026-12-03T15:20:00.000Z" },
+    { "id": "v8", "pollId": "p4", "optionId": "p4-o1", "studentId": "100106", "createdAt": "2026-12-11T13:45:00.000Z" }
   ]
 }

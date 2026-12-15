@@ -1,108 +1,56 @@
 import { describe, expect, it } from 'vitest';
-import { computeResults, formatPercent } from '../logic/results';
-import { checkVote, isPollOpen } from '../logic/rules';
-import { validateParticipantId, validatePoll, validateVote } from '../logic/validation';
+import { checkVote, getResults, validatePoll, validateVote } from '../logic';
 
 const poll = {
   id: 'p',
-  question: 'Two options',
+  question: 'Test poll',
   options: [
     { id: 'a', text: 'A' },
     { id: 'b', text: 'B' },
   ],
-  closesAt: '2099-01-01T00:00:00.000Z',
+  closesAt: '2099-01-01T00:00:00Z',
 };
-const vote = (participantId, optionId) => ({ id: participantId, pollId: 'p', optionId, participantId });
+const vote = (studentId, optionId) => ({ pollId: 'p', optionId, studentId });
 
-describe('results (votes and percentages)', () => {
-  it('3 and 1 votes give 75% and 25% (check from the task)', () => {
-    const votes = [vote('1001', 'a'), vote('1002', 'a'), vote('1003', 'a'), vote('1004', 'b')];
-    const r = computeResults(poll, votes);
+describe('results', () => {
+  it('3 and 1 votes give 75% and 25%', () => {
+    const r = getResults(poll, [vote('1001', 'a'), vote('1002', 'a'), vote('1003', 'a'), vote('1004', 'b')]);
     expect(r.total).toBe(4);
-    expect(r.rows.map((row) => row.count)).toEqual([3, 1]);
-    expect(r.rows.map((row) => formatPercent(row.percent))).toEqual(['75%', '25%']);
-    expect(r.leaders).toEqual(['a']);
+    expect(r.rows.map((row) => row.percent)).toEqual([75, 25]);
   });
 
-  it('shows 0% for every option when there are no votes', () => {
-    const r = computeResults(poll, []);
-    expect(r.total).toBe(0);
-    expect(r.rows.map((row) => row.percent)).toEqual([0, 0]);
-    expect(r.leaders).toEqual([]);
-  });
-
-  it('rounds to one decimal place', () => {
-    const three = { ...poll, options: [...poll.options, { id: 'c', text: 'C' }] };
-    const r = computeResults(three, [vote('1', 'a'), vote('2', 'b'), vote('3', 'c')]);
-    expect(formatPercent(r.rows[0].percent)).toBe('33.3%');
+  it('no votes give 0%', () => {
+    expect(getResults(poll, []).rows.map((row) => row.percent)).toEqual([0, 0]);
   });
 });
 
-describe('special rule: one vote per participant, before closing', () => {
-  const now = new Date('2026-12-15T12:00:00Z').getTime();
-
-  it('accepts the first vote', () => {
-    expect(checkVote({ poll, votes: [], participantId: '1001', optionId: 'a', now }).ok).toBe(true);
+describe('special rule', () => {
+  it('accepts the first vote and rejects the second vote of the same student', () => {
+    expect(checkVote(poll, [], '1001').ok).toBe(true);
+    expect(checkVote(poll, [vote('1001', 'a')], '1001').ok).toBe(false);
+    expect(checkVote(poll, [vote('1001', 'a')], '1002').ok).toBe(true);
   });
 
-  it('rejects a second vote from the same participant', () => {
-    const result = checkVote({ poll, votes: [vote('1001', 'a')], participantId: '1001', optionId: 'b', now });
-    expect(result.ok).toBe(false);
-    expect(result.reason).toMatch(/already voted/);
-  });
-
-  it('allows a different participant', () => {
-    expect(checkVote({ poll, votes: [vote('1001', 'a')], participantId: '1002', optionId: 'b', now }).ok).toBe(true);
-  });
-
-  it('rejects votes after the closing time', () => {
-    const closed = { ...poll, closesAt: '2026-12-01T00:00:00Z' };
-    expect(isPollOpen(closed, now)).toBe(false);
-    const result = checkVote({ poll: closed, votes: [], participantId: '1001', optionId: 'a', now });
-    expect(result.ok).toBe(false);
-    expect(result.reason).toMatch(/closed/);
+  it('rejects votes after the poll is closed', () => {
+    const closed = { ...poll, closesAt: '2020-01-01T00:00:00Z' };
+    expect(checkVote(closed, [], '1001').ok).toBe(false);
   });
 });
 
-describe('form validation', () => {
-  const now = new Date('2026-12-15T12:00:00Z').getTime();
-  const good = {
-    question: 'Which day is best?',
-    description: '',
-    closesAt: '2027-01-10T10:00',
-    options: [
-      { id: '1', text: 'Monday' },
-      { id: '2', text: 'Friday' },
-    ],
-  };
-
-  it('accepts correct values', () => {
-    expect(validatePoll(good, { now })).toEqual({});
+describe('validation', () => {
+  it('finds wrong poll values', () => {
+    const errors = validatePoll({ question: 'Hi', options: ['Only one'], closesAt: '2020-01-01T10:00' });
+    expect(errors.question).toBeDefined();
+    expect(errors.options).toBeDefined();
+    expect(errors.closesAt).toBeDefined();
   });
 
-  it('requires a question and at least two options', () => {
-    const errors = validatePoll({ ...good, question: '  ', options: [{ id: '1', text: 'Only one' }] }, { now });
-    expect(errors.question).toBe('Question is required.');
-    expect(errors.options).toBe('Add at least 2 options.');
+  it('accepts correct poll values', () => {
+    expect(validatePoll({ question: 'Best day?', options: ['Mon', 'Fri'], closesAt: '2099-01-01T10:00' })).toEqual({});
   });
 
-  it('finds empty and duplicate options', () => {
-    const errors = validatePoll(
-      { ...good, options: [{ id: '1', text: 'Yes' }, { id: '2', text: 'yes ' }, { id: '3', text: '' }] },
-      { now },
-    );
-    expect(errors.optionItems).toEqual({ 1: 'This option is a duplicate.', 2: 'Option text is required.' });
-  });
-
-  it('rejects a closing time in the past for a new poll', () => {
-    expect(validatePoll({ ...good, closesAt: '2026-01-01T10:00' }, { now }).closesAt).toMatch(/future/);
-  });
-
-  it('checks the student ID is a number with 4 to 10 digits', () => {
-    expect(validateParticipantId('')).toMatch(/required/);
-    expect(validateParticipantId('ab12')).toMatch(/digits only/);
-    expect(validateParticipantId('12')).toMatch(/4 to 10/);
-    expect(validateParticipantId('100101')).toBe('');
-    expect(validateVote({ optionId: '', participantId: '100101' }).optionId).toBe('Choose one option.');
+  it('student ID must be 4 to 10 digits', () => {
+    expect(validateVote({ optionId: 'a', studentId: 'abc' }).studentId).toBeDefined();
+    expect(validateVote({ optionId: 'a', studentId: '100101' })).toEqual({});
   });
 });

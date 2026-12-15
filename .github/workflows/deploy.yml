@@ -1,5 +1,4 @@
-# Runs the tests, builds the app and publishes it on GitHub Pages
-# every time something is pushed to the main branch.
+# On every push to main: run the tests, build the app, publish it on GitHub Pages.
 name: Test and deploy
 
 on:

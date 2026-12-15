@@ -1,33 +1,18 @@
-// The three API states every page shows: loading, error and empty result.
+// The three states: loading, error and empty result.
 
-export function Loading({ label = 'Loading…' }) {
-  return (
-    <div className="state state-loading" role="status" aria-live="polite">
-      <span className="spinner" aria-hidden="true" />
-      <span>{label}</span>
-    </div>
-  );
+export function Loading() {
+  return <p className="box" role="status">Loading…</p>;
 }
 
-export function ErrorState({ message, onRetry }) {
+export function ErrorBox({ message, onRetry }) {
   return (
-    <div className="state state-error" role="alert">
-      <h2>Could not load data</h2>
+    <div className="box error" role="alert">
       <p>{message}</p>
-      {onRetry && (
-        <button type="button" className="btn" onClick={onRetry}>
-          Try again
-        </button>
-      )}
+      <button onClick={onRetry}>Try again</button>
     </div>
   );
 }
 
-export function EmptyState({ title, children }) {
-  return (
-    <div className="state state-empty">
-      <h2>{title}</h2>
-      {children}
-    </div>
-  );
+export function Empty({ text }) {
+  return <p className="box">{text}</p>;
 }
